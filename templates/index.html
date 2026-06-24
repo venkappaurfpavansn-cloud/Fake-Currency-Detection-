@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>CurrencyVerify — AI-Powered Currency Authentication</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Outfit:wght@700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+</head>
+
+<body>
+    <!-- Animated Background -->
+    <div class="animated-bg"></div>
+    <div class="animated-bg secondary"></div>
+
+    <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+            <div class="logo-section">
+                <div class="logo-icon">💳</div>
+                <div>
+                    <h1>CurrencyVerify</h1>
+                    <p class="subtitle">Next-Gen AI Currency Authentication</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Upload Section -->
+            <form action="/" method="post" enctype="multipart/form-data" id="uploadForm">
+                <div class="upload-area" id="uploadArea" ondrop="handleDrop(event)" ondragover="handleDragOver(event)"
+                    ondragleave="handleDragLeave(event)">
+                    <input type="file" name="file" id="fileInput" accept="image/*" onchange="previewImage(this)"
+                        style="display: none;">
+
+                    <div class="upload-content" id="uploadContent" style="cursor: pointer;">
+                        <div class="upload-icon">
+                            <i class="fas fa-image"></i>
+                        </div>
+                        <h3>Upload or Capture</h3>
+                        <p class="upload-desc">Drag & drop or click to select image</p>
+                        <p class="upload-hint">Supports JPG, PNG (High resolution recommended)</p>
+                        
+                        <div class="button-group">
+                            <button type="button" class="btn-upload" onclick="event.stopPropagation(); event.preventDefault(); document.getElementById('fileInput').click();">
+                                <i class="fas fa-folder-open"></i> <span>Browse Files</span>
+                            </button>
+                            <button type="button" class="btn-upload camera-btn" id="cameraBtn" onclick="event.stopPropagation(); event.preventDefault(); startCamera();" title="Take photo with camera">
+                                <i class="fas fa-camera"></i> <span>Take Photo</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Camera Stream Section -->
+                    <div class="camera-section" id="cameraSection" style="display: none;">
+                        <video id="cameraStream" class="camera-stream" autoplay playsinline></video>
+                        <canvas id="captureCanvas" style="display: none;"></canvas>
+                        <div class="camera-controls">
+                            <button type="button" class="btn-capture" id="captureBtn" onclick="capturePhoto();">
+                                <i class="fas fa-circle"></i> <span>Capture</span>
+                            </button>
+                            <button type="button" class="btn-cancel" onclick="stopCamera();">
+                                <i class="fas fa-times"></i> <span>Cancel</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="preview-section" id="previewSection" style="display: none;">
+                        <img id="previewImage" src="#" alt="Preview" class="preview-img">
+                        <div class="file-info" id="fileInfo"></div>
+                        <button type="button" class="btn-change" onclick="resetUpload()">
+                            <i class="fas fa-arrow-rotate-left"></i> Change Image
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-analyze" id="analyzeBtn">
+                    <span class="btn-text">Analyze Currency</span>
+                    <span class="btn-loader" id="btnLoader" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i>
+                    </span>
+                </button>
+            </form>
+
+            {% if error %}
+            <div class="alert alert-error">
+                <i class="fas fa-circle-exclamation"></i>
+                <strong>Error:</strong> {{ error }}
+            </div>
+            {% endif %}
+
+            <!-- Results Section -->
+            {% if result %}
+            <div class="results-container">
+                <!-- Certificate/Badge -->
+                <div class="certificate-section">
+                    <div class="certificate {{ css_class }}">
+                        <div class="cert-header">
+                            {% if css_class == 'success' %}
+                            <div class="check-animation">
+                                <svg viewBox="0 0 50 50">
+                                    <path class="check-path" d="M15 25 L22 32 L35 18" />
+                                </svg>
+                            </div>
+                            <h2 class="cert-result">REAL</h2>
+                            {% if denomination %}
+                            <p class="cert-denomination">₹{{ denomination }} Rupee Note</p>
+                            {% endif %}
+                            {% else %}
+                            <div class="x-animation">
+                                <i class="fas fa-times-circle"></i>
+                            </div>
+                            <h2 class="cert-result">FAKE</h2>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Confidence Meter -->
+                {% if confidence %}
+                <div class="confidence-section">
+                    <h3>Analysis Confidence</h3>
+                    <div class="confidence-meter">
+                        <div class="meter-bar">
+                            <div class="meter-fill {{ css_class }}" style="width: {{ confidence }}%">
+                                <span class="meter-text">{{ confidence|round(1) }}%</span>
+                            </div>
+                        </div>
+                        <div class="confidence-labels">
+                            <span>Low</span>
+                            <span>High</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Denomination Confidence Meter -->
+                {% if denomination and denomination_confidence %}
+                <div class="confidence-section">
+                    <h3>Denomination Confidence</h3>
+                    <div class="confidence-meter">
+                        <div class="meter-bar">
+                            <div class="meter-fill success" style="width: {{ denomination_confidence }}%">
+                                <span class="meter-text">{{ denomination_confidence|round(1) }}%</span>
+                            </div>
+                        </div>
+                        <div class="confidence-labels">
+                            <span>Low</span>
+                            <span>High</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Image Section -->
+                <div class="image-section">
+                    {% if image_file %}
+                    <img src="{{ url_for('static', filename='uploads/' + image_file) }}" class="result-image"
+                        alt="Analyzed">
+                    {% endif %}
+                </div>
+
+                <!-- Analysis Summary -->
+                <div class="analysis-summary">
+                    <h3><i class="fas fa-wand-magic-sparkles"></i> AI Analysis Report</h3>
+                    <p class="analysis-text">{{ analysis_text }}</p>
+                </div>
+
+                <!-- Interactive Feature Analysis -->
+                <div class="features-section">
+                    <h3><i class="fas fa-chart-radar"></i> Detailed Feature Analysis</h3>
+
+                    <div class="features-grid">
+                        <div class="feature-card animate-feature" style="animation-delay: 0.1s;">
+                            <div class="feature-icon">
+                                <i class="fas fa-square"></i>
+                            </div>
+                            <h4>Variance</h4>
+                            <p class="feature-value">{{ features.Variance }}</p>
+                            <p class="feature-desc">Texture Distribution</p>
+                            <div class="feature-bar">
+                                <div class="bar-fill" id="varBar"></div>
+                            </div>
+                        </div>
+
+                        <div class="feature-card animate-feature" style="animation-delay: 0.15s;">
+                            <div class="feature-icon">
+                                <i class="fas fa-wave-square"></i>
+                            </div>
+                            <h4>Skewness</h4>
+                            <p class="feature-value">{{ features.Skewness }}</p>
+                            <p class="feature-desc">Asymmetry Level</p>
+                            <div class="feature-bar">
+                                <div class="bar-fill" id="skewBar"></div>
+                            </div>
+                        </div>
+
+                        <div class="feature-card animate-feature" style="animation-delay: 0.2s;">
+                            <div class="feature-icon">
+                                <i class="fas fa-chart-pie"></i>
+                            </div>
+                            <h4>Kurtosis</h4>
+                            <p class="feature-value">{{ features.Kurtosis }}</p>
+                            <p class="feature-desc">Distribution Tail</p>
+                            <div class="feature-bar">
+                                <div class="bar-fill" id="kurtBar"></div>
+                            </div>
+                        </div>
+
+                        <div class="feature-card animate-feature" style="animation-delay: 0.25s;">
+                            <div class="feature-icon">
+                                <i class="fas fa-database"></i>
+                            </div>
+                            <h4>Entropy</h4>
+                            <p class="feature-value">{{ features.Entropy }}</p>
+                            <p class="feature-desc">Information Content</p>
+                            <div class="feature-bar">
+                                <div class="bar-fill" id="entrBar"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Radar Chart -->
+                    <div class="chart-container">
+                        <canvas id="featureChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button type="button" class="btn-action" onclick="downloadReport()">
+                        <i class="fas fa-download"></i> Download Report
+                    </button>
+                    <button type="button" class="btn-action secondary" onclick="location.reload()">
+                        <i class="fas fa-plus"></i> Analyze Another
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p><i class="fas fa-shield-halved"></i> Bank-Grade AI Security</p>
+            <p><i class="fas fa-lock"></i> End-to-End Encrypted | Real-Time Analysis</p>
+            <p>&copy; 2024 CurrencyVerify AI — Advanced Currency Authentication</p>
+        </div>
+    </div>
+
+    <script>
+        // Drag and Drop Handler
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById('uploadArea').classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            document.getElementById('uploadArea').classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('uploadArea').classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('fileInput').files = files;
+                previewImage(document.getElementById('fileInput'));
+            }
+        }
+
+        // Preview Image Handler
+        function previewImage(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const preview = document.getElementById('previewImage');
+            const fileInfo = document.getElementById('fileInfo');
+            const previewSection = document.getElementById('previewSection');
+            const uploadContent = document.getElementById('uploadContent');
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                preview.src = e.target.result;
+                previewSection.style.display = 'block';
+                uploadContent.style.display = 'none';
+
+                const size = (file.size / 1024 / 1024).toFixed(2);
+                fileInfo.innerHTML = `
+                    <p class="file-name">${file.name}</p>
+                    <p class="file-size">${size} MB</p>
+                `;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Reset Upload
+        function resetUpload() {
+            document.getElementById('fileInput').value = '';
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('uploadContent').style.display = 'block';
+        }
+
+        // Form Submission
+        document.getElementById('uploadForm').addEventListener('submit', function (e) {
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const btnLoader = document.getElementById('btnLoader');
+            const btnText = analyzeBtn.querySelector('.btn-text');
+
+            btnLoader.style.display = 'inline-block';
+            btnText.style.opacity = '0.5';
+            analyzeBtn.disabled = true;
+        });
+
+        // Initialize Charts and Animations
+        window.addEventListener('load', function () {
+            {% if features %}
+            initializeCharts();
+            animateFeatureBars();
+            {% endif %}
+        });
+
+        function animateFeatureBars() {
+            {% if features %}
+            const variance = parseFloat('{{ features.Variance }}') || 0;
+            const skewness = Math.abs(parseFloat('{{ features.Skewness }}') || 0);
+            const kurtosis = Math.abs(parseFloat('{{ features.Kurtosis }}') || 0);
+            const entropy = Math.abs(parseFloat('{{ features.Entropy }}') || 0);
+
+            const normalize = (val, max) => Math.min((Math.abs(val) / (max || 1)) * 100, 100);
+
+            const varBarEl = document.getElementById('varBar');
+            const skewBarEl = document.getElementById('skewBar');
+            const kurtBarEl = document.getElementById('kurtBar');
+            const entrBarEl = document.getElementById('entrBar');
+
+            if (varBarEl) varBarEl.style.width = normalize(variance, 50) + '%';
+            if (skewBarEl) skewBarEl.style.width = normalize(skewness, 10) + '%';
+            if (kurtBarEl) kurtBarEl.style.width = normalize(kurtosis, 20) + '%';
+            if (entrBarEl) entrBarEl.style.width = normalize(entropy, 8) + '%';
+            {% endif %}
+        }
+
+        function initializeCharts() {
+            const ctx = document.getElementById('featureChart');
+            if (!ctx) return;
+
+            {% if features %}
+            const variance = parseFloat('{{ features.Variance }}') || 0;
+            const skewness = parseFloat('{{ features.Skewness }}') || 0;
+            const kurtosis = parseFloat('{{ features.Kurtosis }}') || 0;
+            const entropy = parseFloat('{{ features.Entropy }}') || 0;
+
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Variance', 'Skewness', 'Kurtosis', 'Entropy'],
+                    datasets: [{
+                        label: 'Feature Values',
+                        data: [
+                            variance,
+                            Math.abs(skewness),
+                            Math.abs(kurtosis),
+                            Math.abs(entropy)
+                        ],
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.2)',
+                        borderWidth: 3,
+                        fill: true,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#38bdf8',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#94a3b8', font: { size: 12 } }
+                        }
+                    },
+                    scales: {
+                        r: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: '#94a3b8', font: { size: 10 } },
+                            pointLabels: { color: '#94a3b8', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+            {% endif %}
+        }
+
+        // Download Report
+        function downloadReport() {
+            const link = document.createElement('a');
+            link.href = '/download-report';
+            link.click();
+        }
+
+        // Print/Download Certificate (legacy - kept for compatibility)
+        function printCertificate() {
+            downloadReport();
+        }
+
+        // Play sound effect on load (optional - remove if not needed)
+        function playSuccessSound() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        // Camera Functions for Mobile Support
+        let stream = null;
+
+        async function startCamera() {
+            try {
+                const cameraSection = document.getElementById('cameraSection');
+                const uploadContent = document.getElementById('uploadContent');
+                const previewSection = document.getElementById('previewSection');
+                const video = document.getElementById('cameraStream');
+
+                // Hide other sections
+                uploadContent.style.display = 'none';
+                previewSection.style.display = 'none';
+                cameraSection.style.display = 'block';
+
+                // Request camera access
+                const constraints = {
+                    video: {
+                        facingMode: 'environment', // Back camera on mobile
+                        width: { ideal: 1280 },
+                        height: { ideal: 960 }
+                    },
+                    audio: false
+                };
+
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = stream;
+                video.play();
+
+                // Auto focus for portrait mode
+                video.addEventListener('loadedmetadata', function() {
+                    video.play();
+                });
+
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                alert('Unable to access camera. Please check camera permissions.\n\nError: ' + error.message);
+                resetUpload();
+            }
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('cameraStream');
+            const canvas = document.getElementById('captureCanvas');
+            const context = canvas.getContext('2d');
+
+            // Set canvas dimensions to match video
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // Draw current frame to canvas
+            context.drawImage(video, 0, 0);
+
+            // Convert canvas to blob and create file
+            canvas.toBlob(function(blob) {
+                // Create a File object
+                const file = new File([blob], 'camera-capture.jpg', { type: 'image/jpeg' });
+
+                // Create a DataTransfer to simulate file input
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                document.getElementById('fileInput').files = dataTransfer.files;
+
+                // Stop camera and show preview
+                stopCamera();
+                previewImage(document.getElementById('fileInput'));
+            }, 'image/jpeg', 0.95);
+        }
+
+        function stopCamera() {
+            const cameraSection = document.getElementById('cameraSection');
+            const video = document.getElementById('cameraStream');
+
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+
+            video.srcObject = null;
+            cameraSection.style.display = 'none';
+            document.getElementById('uploadContent').style.display = 'block';
+        }
+
+        // Ensure file input is clickable everywhere in upload area
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileInput = document.getElementById('fileInput');
+            const uploadArea = document.getElementById('uploadArea');
+            const uploadContent = document.getElementById('uploadContent');
+            const previewSection = document.getElementById('previewSection');
+
+            // Handler for upload area click - opens file picker
+            function openFilePickerFromArea() {
+                if (fileInput && !previewSection.style.display || previewSection.style.display === 'none') {
+                    fileInput.click();
+                }
+            }
+
+            // Make entire upload area clickable
+            if (uploadArea) {
+                uploadArea.style.cursor = 'pointer';
+                // Add event listener for click on upload area background
+                uploadArea.addEventListener('click', function(e) {
+                    // Only trigger if not clicking on upload-content or preview-section
+                    if (e.target === uploadArea) {
+                        openFilePickerFromArea();
+                    }
+                });
+            }
+
+            if (uploadContent) {
+                uploadContent.style.cursor = 'pointer';
+            }
+
+            // Prevent file input from interfering
+            if (fileInput) {
+                fileInput.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                });
+                
+                // Handle file selection change
+                fileInput.addEventListener('change', function(e) {
+                    if (this.files && this.files[0]) {
+                        previewImage(this);
+                    }
+                });
+            }
+
+            // Make sure drag-drop doesn't prevent normal clicking
+            uploadArea.addEventListener('dragenter', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadArea.classList.add('drag-over');
+            });
+        });
+    </script>
+</body>
+
+</html>
